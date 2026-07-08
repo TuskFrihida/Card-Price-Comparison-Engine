@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Card Price Comparison</title>
+
+  <!-- React (the UI library) loaded straight from the internet (CDN).
+       For a real production app you'd use a build tool like Vite, but for an
+       MVP demo this is the simplest thing that works: no install, no build. -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel lets the browser understand the React (JSX) code below. -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0; background: #0f172a; color: #e2e8f0;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 60px; }
+    h1 { font-size: 26px; margin-bottom: 4px; }
+    .sub { color: #94a3b8; margin-top: 0; font-size: 14px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+            padding: 20px; margin-top: 20px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input {
+      flex: 1; min-width: 200px; padding: 12px 14px; font-size: 16px;
+      border-radius: 8px; border: 1px solid #475569; background: #0f172a;
+      color: #e2e8f0;
+    }
+    button {
+      padding: 12px 18px; font-size: 15px; border: none; border-radius: 8px;
+      cursor: pointer; font-weight: 600;
+    }
+    .primary { background: #38bdf8; color: #0f172a; }
+    .ghost { background: #334155; color: #e2e8f0; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .banner { background: #064e3b; border: 1px solid #10b981; color: #d1fae5;
+              padding: 16px; border-radius: 10px; margin-top: 18px; font-size: 16px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #334155;
+             font-size: 14px; }
+    th { color: #94a3b8; font-weight: 600; }
+    .cheapest { color: #34d399; font-weight: 700; }
+    .pill { background: #334155; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+    .err { color: #fca5a5; margin-top: 12px; }
+    .hint { color: #64748b; font-size: 13px; margin-top: 10px; }
+    a { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    // The address of our backend. Empty string means "same server that served
+    // this page" (http://127.0.0.1:8000), so no extra setup needed.
+    const API = "";
+
+    function App() {
+      const [card, setCard] = useState("charizard");
+      const [result, setResult] = useState(null);
+      const [error, setError] = useState("");
+      const [loading, setLoading] = useState(false);
+
+      // Helper that calls the backend and handles errors nicely.
+      async function callApi(path, options) {
+        const res = await fetch(API + path, options);
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.detail || ("Request failed: " + res.status));
+        }
+        return res.json();
+      }
+
+      async function loadDemo() {
+        setError(""); setLoading(true);
+        try {
+          await callApi("/demo-seed", { method: "POST" });
+          await compare();
+        } catch (e) { setError(e.message); }
+        finally { setLoading(false); }
+      }
+
+      async function ingestFromEbay() {
+        setError(""); setLoading(true);
+        try {
+          await callApi("/ingest?query=" + encodeURIComponent(card), { method: "POST" });
+          await compare();
+        } catch (e) { setError(e.message); }
+        finally { setLoading(false); }
+      }
+
+      async function compare() {
+        setError(""); setLoading(true);
+        try {
+          const data = await callApi("/compare?card=" + encodeURIComponent(card));
+          setResult(data);
+        } catch (e) { setError(e.message); setResult(null); }
+        finally { setLoading(false); }
+      }
+
+      return (
+        <div className="wrap">
+          <h1>Card Price Comparison Engine</h1>
+          <p className="sub">Phase 1 MVP — find the same card cheaper in another language.</p>
+
+          <div className="card">
+            <div className="row">
+              <input
+                value={card}
+                onChange={(e) => setCard(e.target.value)}
+                placeholder="Type a card name, e.g. charizard"
+                onKeyDown={(e) => e.key === "Enter" && compare()}
+              />
+              <button className="primary" onClick={compare} disabled={loading}>
+                Compare
+              </button>
+            </div>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button className="ghost" onClick={loadDemo} disabled={loading}>
+                Load demo data
+              </button>
+              <button className="ghost" onClick={ingestFromEbay} disabled={loading}>
+                Pull live from eBay
+              </button>
+            </div>
+            <p className="hint">
+              No eBay keys yet? Click <b>Load demo data</b> to see it work.
+              Once your eBay keys are in <code>.env</code>, use <b>Pull live from eBay</b>.
+            </p>
+          </div>
+
+          {error && <p className="err">⚠ {error}</p>}
+
+          {result && result.found && (
+            <div className="card">
+              <div className="banner">💡 {result.recommendation}</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Language</th><th>Price</th><th>Condition</th>
+                    <th>Source</th><th>Listing</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.options.map((o, i) => (
+                    <tr key={i}>
+                      <td className={i === 0 ? "cheapest" : ""}>
+                        {o.language}{i === 0 && " ⭐"}
+                      </td>
+                      <td className={i === 0 ? "cheapest" : ""}>
+                        {o.price} {o.currency}
+                      </td>
+                      <td><span className="pill">{o.condition}</span></td>
+                      <td>{o.source}</td>
+                      <td>{o.url ? <a href={o.url} target="_blank">view</a> : "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {result && !result.found && (
+            <p className="hint">{result.message} Try "Load demo data" first.</p>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
