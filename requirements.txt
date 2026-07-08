@@ -1,0 +1,12 @@
+# Web framework that serves our API
+fastapi==0.115.0
+# The server that actually runs FastAPI
+uvicorn[standard]==0.30.6
+# Database toolkit (lets us use SQLite now, PostgreSQL later, same code)
+SQLAlchemy==2.0.35
+# Reads settings/secrets from a .env file
+pydantic-settings==2.5.2
+# HTTP client we use to call the eBay API
+httpx==0.27.2
+# PostgreSQL driver (only needed when you switch to Postgres for production)
+psycopg2-binary==2.9.9
